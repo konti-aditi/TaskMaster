@@ -33,6 +33,33 @@ function useAppViewModel() {
 
   const [schedule, setSchedule] = useState([]);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [prReviews, setPrReviews] = useState({});
+
+  const generatePRReview = (prId) => {
+    setPrReviews(prev => ({ ...prev, [prId]: { status: 'loading' } }));
+    setTimeout(() => {
+      setPrReviews(prev => ({
+        ...prev, 
+        [prId]: {
+          status: 'done',
+          summary: "The PR introduces structured logging and fixes a potential ReDoS vulnerability in the API routing layer. Code structure is mostly logical but lacks test coverage for edge cases.",
+          critical: [
+            "Missing timeout in network request (line 42)",
+            "Race condition in state update (line 66)"
+          ],
+          improvements: [
+            "Extract utility functions to a separate file",
+            "Use const instead of let for invariant assignments",
+            "Rename 'x' and 'y' variables to be more descriptive"
+          ],
+          suggestions: [
+            "Consider adding JSDoc comments to public interfaces",
+            "Update the README.md to reflect the new feature"
+          ]
+        }
+      }));
+    }, 2000);
+  };
 
   // User Actions
   const addUser = (userData) => {
@@ -100,7 +127,7 @@ function useAppViewModel() {
     }, 600);
   };
 
-  return { users, attendance, tasks, schedule, isGenerating, pullRequests, addUser, deleteUser, markAttendance, markOOO, addTask, updateTaskStatus, generateSchedule };
+  return { users, attendance, tasks, schedule, isGenerating, pullRequests, prReviews, addUser, deleteUser, markAttendance, markOOO, addTask, updateTaskStatus, generateSchedule, generatePRReview };
 }
 
 export default function App() {
@@ -111,6 +138,7 @@ export default function App() {
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isOOOModalOpen, setIsOOOModalOpen] = useState(false);
+  const [selectedPRReview, setSelectedPRReview] = useState(null);
 
   /* MODALS */
   const UserModal = () => {
@@ -184,6 +212,64 @@ export default function App() {
               </div>
               <button type="submit" className="btn" style={{marginTop:'1rem'}}>Confirm Let Leave</button>
             </form>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const PRReviewModal = () => {
+    const pr = vm.pullRequests.find(p => p.id === selectedPRReview);
+    const review = vm.prReviews[pr.id];
+
+    return (
+      <div className="modal-overlay">
+        <div className="glass-panel modal-content" style={{maxWidth: '700px', width: '100%'}}>
+          <div className="modal-header">
+            <h2>Code Review: {pr.title}</h2>
+            <button className="nav-btn" onClick={() => setSelectedPRReview(null)} type="button" style={{width:'32px', height:'32px', display:'flex', alignItems:'center', justifyContent:'center'}}><X size={16} /></button>
+          </div>
+          
+          {!review || review.status === 'loading' ? (
+            <div style={{padding: '3rem 2rem', textAlign: 'center'}}>
+              {!review ? (
+                <button className="btn" onClick={() => vm.generatePRReview(pr.id)}>
+                  <RefreshCw size={18} style={{marginRight: '8px'}} /> Run Senior Engineer AI Review
+                </button>
+              ) : (
+                 <div style={{display:'flex', flexDirection:'column', alignItems:'center', gap:'1rem'}}>
+                   <RefreshCw size={32} className="spin" color="var(--primary-color)" />
+                   <p style={{color:'var(--text-secondary)'}}>Reviewing code like a senior engineer...</p>
+                 </div>
+              )}
+            </div>
+          ) : (
+            <div className="content-scroll" style={{maxHeight:'500px', padding:'0', paddingRight:'10px', overflowY:'auto'}}>
+              <div style={{display:'flex', flexDirection:'column', gap:'1.25rem', textAlign: 'left', paddingBottom:'1rem'}}>
+                <div className="glass-panel" style={{padding:'1.25rem', background:'rgba(22, 27, 34, 0.6)'}}>
+                  <h3 style={{marginBottom:'0.75rem', color:'var(--text-primary)', fontSize:'1.1rem', display:'flex', alignItems:'center', gap:'8px'}}><AlignLeft size={18}/> Summary</h3>
+                  <p style={{color:'var(--text-secondary)', lineHeight:'1.5'}}>{review.summary}</p>
+                </div>
+                <div className="glass-panel" style={{padding:'1.25rem', borderLeft: '4px solid var(--danger-color)', background:'rgba(239, 68, 68, 0.05)'}}>
+                  <h3 style={{marginBottom:'0.75rem', color:'var(--danger-color)', fontSize:'1.1rem'}}>🔴 Critical Issues</h3>
+                  <ul style={{paddingLeft:'1.5rem', margin:0, color:'var(--text-secondary)', display:'flex', flexDirection:'column', gap:'0.5rem'}}>
+                    {review.critical.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                </div>
+                <div className="glass-panel" style={{padding:'1.25rem', borderLeft: '4px solid var(--warning-color)', background:'rgba(245, 158, 11, 0.05)'}}>
+                  <h3 style={{marginBottom:'0.75rem', color:'var(--warning-color)', fontSize:'1.1rem'}}>🟡 Improvements</h3>
+                  <ul style={{paddingLeft:'1.5rem', margin:0, color:'var(--text-secondary)', display:'flex', flexDirection:'column', gap:'0.5rem'}}>
+                    {review.improvements.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                </div>
+                <div className="glass-panel" style={{padding:'1.25rem', borderLeft: '4px solid var(--success-color)', background:'rgba(16, 185, 129, 0.05)'}}>
+                  <h3 style={{marginBottom:'0.75rem', color:'var(--success-color)', fontSize:'1.1rem'}}>🟢 Suggestions</h3>
+                  <ul style={{paddingLeft:'1.5rem', margin:0, color:'var(--text-secondary)', display:'flex', flexDirection:'column', gap:'0.5rem'}}>
+                    {review.suggestions.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                </div>
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -410,7 +496,10 @@ export default function App() {
                     </span>
                   </div>
                 </div>
-                <div className="task-right">
+                <div className="task-right" style={{gap: '0.75rem'}}>
+                  <button className="btn-secondary btn-small" onClick={() => setSelectedPRReview(pr.id)} style={{display:'flex', alignItems:'center', gap:'0.25rem'}}>
+                     🤖 AI Review
+                  </button>
                   <a href={pr.url} target="_blank" rel="noopener noreferrer" style={{color: 'var(--text-secondary)', transition: 'color 0.2s', display:'flex', alignItems:'center'}} title="Open PR link on GitHub" onMouseOver={e=>e.currentTarget.style.color='var(--primary-color)'} onMouseOut={e=>e.currentTarget.style.color='var(--text-secondary)'}>
                     <ExternalLink size={18}/>
                   </a>
@@ -423,6 +512,7 @@ export default function App() {
             );
           })}
         </div>
+        {selectedPRReview && <PRReviewModal />}
       </>
     );
   };

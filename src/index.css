@@ -308,3 +308,6 @@ tr:hover td { background: rgba(255, 255, 255, 0.02); }
 .status-actions { display: flex; gap: 1rem; margin-top: 1rem; }
 .status-btn { flex: 1; padding: 0.75rem; border: 1px solid var(--card-border); background: rgba(22, 27, 34, 0.6); border-radius: 0.75rem; color: var(--text-secondary); font-weight: 500; cursor: pointer; transition: all 0.2s; }
 .status-btn.active { border-color: var(--primary-color); background: rgba(249, 115, 22, 0.1); color: var(--primary-color); }
+
+.spin { animation: spin 1.5s linear infinite; }
+@keyframes spin { 100% { transform: rotate(360deg); } }
